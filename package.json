@@ -1,0 +1,16 @@
+{
+  "name": "best-greenwich",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node make-topojson.js",
+    "serve": "node serve.js",
+    "test": "node test/regression.js"
+  },
+  "dependencies": {
+    "topojson-server": "^3.0.1"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}

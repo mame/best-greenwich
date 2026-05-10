@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where should Greenwich have been?</title>
+<meta name="description" content="A what-if exploration: which choice of prime meridian would have given the most countries / regions a standard-time meridian on home soil?">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://mame.github.io/best-greenwich/">
+<meta property="og:title" content="Where should Greenwich have been?">
+<meta property="og:description" content="A what-if exploration of standard-time meridians: drag the prime meridian and watch which countries gain or lose a 15° meridian on their territory.">
+<meta property="og:image" content="https://mame.github.io/best-greenwich/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  * { box-sizing: border-box; }
+  html { font-size: 1.125rem; }
+  html, body { margin: 0; padding: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, sans-serif; background: #f5f5f5; -webkit-text-size-adjust: 100%; }
+  #header { padding: 0.6rem 1rem; background: white; border-bottom: 1px solid #ddd; text-align: center; position: relative; }
+  h1 { margin: 0 0 0.25rem 0; font-size: 1.5rem; }
+  #stats { margin-top: 0.4rem; line-height: 1.4; }
+  #stats strong {
+    color: #2a6; font-size: 1.5rem;
+    display: inline-block; min-width: 3ch; text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  #controls { display: flex; gap: 0.5rem; align-items: center; justify-content: center; margin-top: 0.5rem; font-size: 0.95rem; flex-wrap: wrap; }
+  #controls button { padding: 0.4em 0.9em; cursor: pointer; font-size: 1em; border-radius: 0.25em; border: 1px solid #aaa; background: #f8f8f8; line-height: 1.2; }
+  #controls button:hover { background: #e8e8e8; }
+  #header input, #header select {
+    padding: 0.35em 0.5em;
+    font-size: 1em;
+    font-family: inherit;
+    border: 1px solid #999;
+    border-radius: 0.2em;
+    background: #fff;
+    color: inherit;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  #header select { cursor: pointer; padding-right: 1.5em; background-image: linear-gradient(45deg, transparent 50%, #555 50%), linear-gradient(135deg, #555 50%, transparent 50%); background-position: calc(100% - 0.7em) center, calc(100% - 0.4em) center; background-size: 0.3em 0.3em, 0.3em 0.3em; background-repeat: no-repeat; }
+  #header input#lonInput { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; width: calc(13ch + 1em); }
+  #legend {
+    font-size: 0.85rem; line-height: 1.7;
+    background: white; padding: 0.4rem 0.6rem;
+    border-top: 1px solid #ddd;
+    text-align: center;
+    display: flex; gap: 0.6rem 1.2rem; align-items: center; justify-content: center; flex-wrap: wrap;
+  }
+  .legend-swatch { display: inline-block; width: 1em; height: 1em; vertical-align: middle; margin: 0 0.3em 0 0; border: 1px solid #999; }
+  #country-list { max-width: 60rem; margin: 0.5rem auto; padding: 0 0.6rem; font-size: 0.85rem; }
+  #country-list h3 { margin: 0.8rem 0 0.3rem; font-size: 0.95rem; color: #335; border-bottom: 1px solid #ddd; padding-bottom: 0.15rem; }
+  #country-list h3 .stat { font-weight: normal; color: #888; font-size: 0.85em; margin-left: 0.4em; }
+  .country { display: inline-block; padding: 0.2em 0.5em; margin: 0.12em 0.18em 0.12em 0; border-radius: 0.25em; background: #e8a0a0; color: #4a2020; line-height: 1.2; }
+  .country.covered { background: #1a7a1a; color: white; }
+  #presets { display: flex; gap: 0.35rem; flex-wrap: wrap; justify-content: center; }
+  #presets button { padding: 0.4em 0.7em; font-size: 0.9rem; }
+  #stage { position: relative; width: 100%; background: white; overflow: hidden; }
+  #map-clip { position: absolute; top: 0; left: 0; overflow: hidden; background: #d6e8f3; }
+  canvas#map { display: block; cursor: grab; position: absolute; top: 0; left: 0; touch-action: pinch-zoom; }
+  canvas#map.dragging { cursor: grabbing; }
+  canvas#borders { display: block; position: absolute; top: 0; left: 0; pointer-events: none; opacity: 0; transition: opacity 0.4s; will-change: transform; }
+  canvas#borders.ready { opacity: 1; }
+  svg#overlay { display: block; position: absolute; top: 0; left: 0; pointer-events: none; }
+  #help-button {
+    position: absolute; top: 0.5rem; right: 0.5rem;
+    width: 2.2em; height: 2.2em; font-size: 1.1em; line-height: 1; font-weight: bold;
+    background: white; color: #336; border: 1px solid #999; border-radius: 50%;
+    cursor: pointer; pointer-events: auto; z-index: 5;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+  }
+  #help-button:hover { background: white; box-shadow: 0 2px 6px rgba(0,0,0,0.2); }
+  #modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 100;
+    display: none; align-items: center; justify-content: center; padding: 1rem;
+  }
+  #modal-backdrop.open { display: flex; }
+  #modal {
+    background: white; max-width: 38rem; max-height: 88vh; overflow-y: auto;
+    padding: 1.5rem 1.7rem; border-radius: 0.5rem; position: relative;
+    font-size: 0.95rem; line-height: 1.6; box-shadow: 0 4px 24px rgba(0,0,0,0.3);
+  }
+  #modal h2 { margin: 0 0 0.6rem 0; font-size: 1.3rem; }
+  #modal h3 { margin: 1.2rem 0 0.3rem 0; font-size: 1.05rem; color: #335; }
+  #modal p { margin: 0.4rem 0; }
+  #modal ul { margin: 0.3rem 0; padding-left: 1.4em; }
+  #modal li { margin: 0.15rem 0; }
+  #modal a { color: #336; }
+  #modal-close {
+    position: absolute; top: 0.5rem; right: 0.7rem;
+    background: none; border: none; font-size: 1.8rem; line-height: 1;
+    cursor: pointer; color: #888; padding: 0;
+  }
+  #modal-close:hover { color: #222; }
+  #tooltip {
+    position: absolute; background: rgba(0,0,0,0.88); color: white; font-size: 0.9rem;
+    padding: 0.5em 0.75em; border-radius: 0.25em; pointer-events: none; opacity: 0; transition: opacity 0.1s;
+    white-space: nowrap; z-index: 10; line-height: 1.5;
+  }
+  #loading {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    background: white; padding: 0.8em 1.4em; border-radius: 0.4em; box-shadow: 0 2px 8px rgba(0,0,0,0.2); font-size: 1rem;
+    z-index: 20;
+  }
+
+  @media (max-width: 40em) {
+    #header { padding: 0.4rem 0.5rem; }
+    h1 { line-height: 1.15; padding-right: 2.5rem; }   /* leave room for ? button */
+    #presets select { width: 100%; }
+    #tooltip { white-space: normal; max-width: 80vw; }
+  }
+</style>
+</head>
+<body>
+<div id="header">
+  <button id="help-button" type="button" aria-label="About" title="About">?</button>
+  <h1>Where should Greenwich have been?</h1>
+  <div id="stats">
+    If the prime meridian was today's <input type="text" id="lonInput" inputmode="decimal" value="000.000000°">,<br>
+    <strong id="count">—</strong> of <span id="total">—</span> countries / regions would have a standard-time meridian on their territory.
+  </div>
+  <div id="controls">
+    <span id="presets">
+      <button type="button" class="preset-btn" data-preset="0">Today's 0°</button>
+      <button type="button" class="preset-btn" data-preset="-1.25" data-equiv="1">Most covered</button>
+      <button type="button" class="preset-btn" data-preset="3.976" data-equiv="1">Fewest covered</button>
+      <select id="historical" title="Pick a 1884 candidate">
+        <option value="">Pick an 1884 candidate…</option>
+        <optgroup label="1884 — Major shipping bases">
+          <option value="-0.001475">Greenwich (GBR)</option>
+          <option value="2.3372">Paris (FRA)</option>
+          <option value="-6.2059">Cádiz (ESP)</option>
+          <option value="14.2552">Naples (ITA)</option>
+          <option value="10.7228">Christiania / Oslo (NOR)</option>
+          <option value="-17.6606">Ferro (historical)</option>
+          <option value="30.3258">Pulkova (RUS)</option>
+          <option value="18.0556">Stockholm (SWE)</option>
+          <option value="-9.1839">Lisbon (PRT)</option>
+          <option value="12.5758">Copenhagen (DNK)</option>
+          <option value="-43.1733">Rio de Janeiro (BRA)</option>
+        </optgroup>
+        <optgroup label="1884 — Other national bases">
+          <option value="-77.0666">Washington (USA)</option>
+          <option value="13.3956">Berlin (DEU)</option>
+          <option value="16.3403">Vienna (AUT)</option>
+          <option value="12.4517">Rome (ITA)</option>
+        </optgroup>
+        <optgroup label="1884 — Neutral proposals">
+          <option value="-169">Behring's Strait</option>
+          <option value="-25.6708">Azores (PRT)</option>
+          <option value="180">Pacific (anti-Greenwich)</option>
+        </optgroup>
+        <optgroup label="1884 — Exotic candidates">
+          <option value="31.1342">Great Pyramid of Cheops (EGY)</option>
+          <option value="35.2354">Jerusalem</option>
+        </optgroup>
+      </select>
+    </span>
+  </div>
+</div>
+<div id="stage">
+  <div id="map-clip">
+    <canvas id="map"></canvas>
+    <canvas id="borders"></canvas>
+  </div>
+  <svg id="overlay"></svg>
+  <div id="loading">Loading map data (3.1MB TopoJSON)…</div>
+</div>
+<!-- height:100lvh probe — JS reads .offsetHeight to get the URL-bar-stable viewport height (lvh is the only way to access it from script). -->
+<div id="lvh-probe" style="position:fixed;top:0;width:0;height:100lvh;visibility:hidden;pointer-events:none"></div>
+<div id="legend">
+  <span class="legend-swatch" style="background:#1a7a1a"></span>Hit on this land
+  <span class="legend-swatch" style="background:#c8e0c0"></span>Hit elsewhere in country
+  <span class="legend-swatch" style="background:#e8a0a0"></span>Not hit
+</div>
+<section id="country-list"></section>
+<div id="tooltip"></div>
+<div id="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div id="modal">
+    <button id="modal-close" type="button" aria-label="Close">×</button>
+    <h2 id="modal-title">Where should Greenwich have been?</h2>
+    <p>At the 1884 <a href="https://www.gutenberg.org/ebooks/17759" target="_blank" rel="noopener">International Meridian Conference in Washington</a>, the meridian through Greenwich Observatory was adopted as 0°. As a consequence, many countries ended up with no standard-time meridian (every 15° from Greenwich) on their own territory — the Netherlands, Switzerland, Israel, the Koreas, New Zealand, and over a hundred more all use a UTC offset whose nominal meridian falls just outside their borders.<br>
+    What if a different point had been chosen as 0°? <strong>Which placement would have given the most countries / regions a standard-time meridian on home soil?</strong> Just a what-if exploration.</p>
+
+    <h3>How to use</h3>
+    <ul>
+      <li><b>Drag</b> the map left / right to move the new prime meridian in real time</li>
+      <li><b>Click / tap</b> a country or region to see its coverage status</li>
+      <li>"<b>Most covered</b>" — an optimal placement, covering <b>109</b> (vs. 104 for today's Greenwich)</li>
+      <li>"<b>Fewest covered</b>" — a worst placement, covering only <b>85</b></li>
+      <li>"<b>Most covered</b>" / "<b>Fewest covered</b>" each have 24 equivalent positions on Earth (one every 15°); the dropdown jumps to the <b>nearest</b> one from the current view so the animation is short</li>
+      <li>"<b>Today's 0°</b>" and "<b>Greenwich</b>" are subtly different — the IRM (modern WGS84 / GPS 0°) is about 102 m east of the brass-strip Airy meridian that was the "Greenwich meridian" from 1884 to 1984</li>
+    </ul>
+
+    <h3>Map legend</h3>
+    <ul>
+      <li><span class="legend-swatch" style="background:#1a7a1a"></span>Dark green: <b>this very landmass</b> has a new standard-time meridian passing through it</li>
+      <li><span class="legend-swatch" style="background:#c8e0c0"></span>Pale green: same country / region has a meridian elsewhere, but this land doesn't</li>
+      <li><span class="legend-swatch" style="background:#e8a0a0"></span>Pink: no land in this country / region has a meridian on it</li>
+    </ul>
+
+    <h3>Data sources</h3>
+    <ul>
+      <li>Country geometry: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> 1:10m Admin 0 Countries (Public Domain / CC0), converted to TopoJSON with light simplification</li>
+      <li>Projection: equirectangular (linear in lat / lon)</li>
+    </ul>
+
+    <h3>References</h3>
+    <ul>
+      <li><a href="https://www.gutenberg.org/ebooks/17759" target="_blank" rel="noopener">International Conference Held at Washington for the Purpose of Fixing a Prime Meridian and a Universal Day. October, 1884.</a> — Project Gutenberg. The official record, with each delegate's speech and vote rationale verbatim. The dropdown candidates come from this proceedings (Sandford Fleming's shipping table + Janssen's neutral-meridian proposals + informal letters to the chair).</li>
+    </ul>
+
+    <p style="font-size:0.85em;color:#777;margin-top:1.2rem">258 features / 4274 polygons are handled. Counts are based on the 1:10m data; very small islands (a few meters across) may be omitted by Natural Earth.</p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"
+  integrity="sha384-CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i"
+  crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/earcut@2.2.4/dist/earcut.min.js"
+  integrity="sha384-2H0pAXlHBLfkdkuPuERxxSBlz7fMZ2EqrwxccEG7J9Svyk1SbUDaknB5UCoel/ZX"
+  crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"
+  integrity="sha384-Ukv1p/xTma6P4/2bY5KzWBw+ydSpXmhCMtyciIQVDJ1RmOxtCYNMF1uXT9T63H67"
+  crossorigin="anonymous"></script>
+<script>
+// === Pure utilities (no shared state) ===
+
+function normL(l) { return ((l + 180) % 360 + 360) % 360 - 180; }
+
+// Format a longitude as e.g. "15°E", "180°", "1.3°W", "0°".
+function fmtLon(lon) {
+  const r = Math.round(lon * 10) / 10;
+  if (r === 0) return '0°';
+  if (Math.abs(r) === 180) return '180°';
+  const a = Math.abs(r).toFixed(1).replace(/\.0$/, '');
+  return a + (r > 0 ? '°E' : '°W');
+}
+
+// Format for the input box: zero-padded 3-digit integer, 6 decimals, E/W suffix.
+// e.g. 0 → "000.000000°", 1.316 → "001.316000°E", -77.0091 → "077.009100°W"
+function fmtLonInput(lon) {
+  const padded = Math.abs(lon).toFixed(6).padStart(10, '0');
+  if (lon === 0 || Math.abs(lon) === 180) return padded + '°';
+  return padded + (lon > 0 ? '°E' : '°W');
+}
+
+// Parse user input. Accepts "001.316°W", "13.667°E", "13.667", "-1.316", "13.667 E".
+function parseLonInput(s) {
+  s = String(s || '').trim().replace(/°/g, '').replace(/\s+/g, '');
+  if (!s) return null;
+  let sign = 1;
+  const last = s.slice(-1).toUpperCase();
+  if (last === 'E') { s = s.slice(0, -1); }
+  else if (last === 'W') { s = s.slice(0, -1); sign = -1; }
+  if (s.startsWith('-')) { sign *= -1; s = s.slice(1); }
+  if (s.startsWith('+')) s = s.slice(1);
+  const v = parseFloat(s);
+  return isNaN(v) ? null : v * sign;
+}
+
+// "Most covered" / "Fewest covered" each have 24 equivalents (every 15°).
+// Pick the one closest to fromL on the circle so the animation is shortest.
+function nearestEquivalent(canonicalL, fromL) {
+  const m = (((canonicalL - fromL) % 15) + 15) % 15;
+  const delta = m < 7.5 ? m : m - 15;
+  return normL(fromL + delta);
+}
+
+const TLOAD = performance.now();
+function tlog(label, t0) { const dt = performance.now() - t0; console.log(`[load] ${label}: ${dt.toFixed(0)}ms`); return performance.now(); }
+
+// === layout: viewport-derived geometry, recomputed on resize ===
+const layout = (() => {
+  const rootFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const renderScale = window.devicePixelRatio || 1;
+  const lvhProbe = document.getElementById('lvh-probe');
+  const clipDiv = document.getElementById('map-clip');
+  const mapCanvas = document.getElementById('map');
+  const bordersCanvas = document.getElementById('borders');
+  // SVG overlay sits over the visible map area (not the wider canvases).
+  // overflow:visible lets the "Today's 0°" label render above y=0.
+  const overlayEl = d3.select('#overlay').style('font-size', '1rem').style('overflow', 'visible');
+
+  // Measure how tall the strips above/below the map need to be by rendering a
+  // sample label and reading its bbox. Bottom labels are rotated 90° so we use
+  // the unrotated text WIDTH as the strip height.
+  function measureSvgText(text, fontSize) {
+    const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    t.setAttribute('font-size', fontSize);
+    t.textContent = text;
+    overlayEl.node().appendChild(t);
+    const bbox = t.getBBox();
+    t.remove();
+    return bbox;
+  }
+  const labelGap = Math.round(rootFontSize * 0.4);
+  const topGap   = Math.round(rootFontSize * 0.3);
+  const topStrip   = Math.ceil(topGap   + measureSvgText("Today's 0°", '0.85em').height);
+  const labelStrip = Math.ceil(labelGap + measureSvgText('000°W',      '0.85em').width);
+
+  const out = {
+    rootFontSize, renderScale, labelGap, topGap, topStrip, labelStrip,
+    clipDiv, mapCanvas, bordersCanvas, overlayEl,
+    scale: 0, mapW: 0, mapH: 0, stageOffsetLeft: 0,
+    // recalc returns true iff something changed (so callers can skip work
+    // when e.g. mobile URL-bar toggles fire resize without affecting lvh).
+    recalc() {
+      const stageW = window.innerWidth;
+      const stageH = lvhProbe.offsetHeight || window.innerHeight;
+      const newScale = Math.min(stageW / 360, Math.floor(stageH * 0.6) / 180);
+      const newW = Math.round(newScale * 360);
+      const newH = Math.round(newScale * 180);
+      const newOffset = Math.floor((stageW - newW) / 2);
+      if (newW === out.mapW && newH === out.mapH && newOffset === out.stageOffsetLeft) return false;
+      out.scale = newScale; out.mapW = newW; out.mapH = newH;
+      out.stageOffsetLeft = newOffset;
+      // #map-clip: W × H window centered in stage, clipping the wrap copies.
+      clipDiv.style.left = newOffset + 'px';
+      clipDiv.style.top = topStrip + 'px';
+      clipDiv.style.width = newW + 'px';
+      clipDiv.style.height = newH + 'px';
+      document.getElementById('stage').style.height = (newH + topStrip + labelStrip) + 'px';
+      return true;
+    },
+  };
+  return out;
+})();
+
+// === coverage: per-polygon hit-test against the 15° meridian grid ===
+const coverage = (() => {
+  let polygons = [];
+  let countryNames = [];
+  let countryCovered = null;     // Uint8Array of 0/1 per country index
+
+  function precomputeArcs() {
+    for (const p of polygons) {
+      if (p.b - p.a >= 15) { p.arcs = [[0, 15]]; continue; }   // full period
+      const am = ((p.a % 15) + 15) % 15;
+      const bm = ((p.b % 15) + 15) % 15;
+      p.arcs = am <= bm ? [[am, bm]] : [[am, 15], [0, bm]];     // wraps if am > bm
+    }
+  }
+
+  function polyCovers(p, Lmod) {
+    for (const a of p.arcs) if (Lmod >= a[0] && Lmod <= a[1]) return true;
+    return false;
+  }
+
+  return {
+    get polygons() { return polygons; },
+    get countryNames() { return countryNames; },
+    get countryCovered() { return countryCovered; },
+    polyCovers,
+    init(polys, names) {
+      polygons = polys;
+      countryNames = names;
+      precomputeArcs();
+      countryCovered = new Uint8Array(names.length);
+      const nameToIdx = new Map(names.map((n, i) => [n, i]));
+      for (const p of polygons) p._cidx = nameToIdx.get(p.country);
+    },
+    // Sets p._cov for each polygon and OR-folds into countryCovered.
+    // Returns the count of covered countries.
+    compute(L) {
+      const Lmod = ((L % 15) + 15) % 15;
+      countryCovered.fill(0);
+      let count = 0;
+      for (const p of polygons) {
+        p._cov = polyCovers(p, Lmod) ? 1 : 0;
+        if (p._cov && !countryCovered[p._cidx]) {
+          countryCovered[p._cidx] = 1;
+          count++;
+        }
+      }
+      return count;
+    },
+    pickAt(lon, lat) {
+      // Tooltip lookup. polygons are pre-sorted smallest-first so a small
+      // island wins over the surrounding mainland.
+      for (const p of polygons) {
+        if (lon < p.a || lon > p.b || lat < p.latMin || lat > p.latMax) continue;
+        if (d3.geoContains(p.geom, [lon, lat])) return p;
+      }
+      return null;
+    },
+  };
+})();
+
+// === fill: WebGL polygon-fill renderer (per-polygon color via texture) ===
+const fill = (() => {
+  const canvas = layout.mapCanvas;
+  const gl = canvas.getContext('webgl', { antialias: true, premultipliedAlpha: false });
+  if (!gl) { document.getElementById('loading').textContent = 'WebGL not supported'; throw new Error('no WebGL'); }
+
+  const VS = `
+  // a_pos is RAW (lon, lat). We project to clip space here so resize is just a
+  // uniform update — no buffer re-upload needed when scale/W/H change.
+  attribute vec2 a_pos;
+  attribute float a_pid;
+  varying float v_pid;
+  uniform float u_scale;       // pixels per degree
+  uniform vec2 u_res;          // canvas size in CSS pixels
+  uniform float u_offsetX;     // L's pixel shift, applied to x
+  void main() {
+    gl_Position = vec4(
+      2.0 * (a_pos.x * u_scale + u_offsetX) / u_res.x,
+      2.0 * a_pos.y * u_scale / u_res.y,
+      0.0, 1.0
+    );
+    v_pid = a_pid;
+  }`;
+
+  const FS = `
+  // highp is required: v_pid (polygon ID) goes up to ~4000+, which mediump
+  // (10-bit mantissa) can't represent exactly past 1024. Truncating v_pid
+  // causes the texture lookup to read a neighboring polygon's color (e.g.
+  // Canada mainland → pale/pink), but only on GPUs that honor mediump
+  // precision (typically mobile / Android). Desktop GPUs commonly upgrade
+  // mediump to highp internally, hiding the bug.
+  precision highp float;
+  varying float v_pid;
+  uniform sampler2D u_colors;
+  uniform float u_texH;
+  void main() {
+    float id = v_pid;
+    float u = mod(id, 256.0);
+    float v = floor(id / 256.0);
+    vec2 uv = vec2((u + 0.5) / 256.0, (v + 0.5) / u_texH);
+    gl_FragColor = texture2D(u_colors, uv);
+  }`;
+
+  function compile(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  const program = gl.createProgram();
+  gl.attachShader(program, compile(gl.VERTEX_SHADER, VS));
+  gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FS));
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+
+  const a_pos = gl.getAttribLocation(program, 'a_pos');
+  const a_pid = gl.getAttribLocation(program, 'a_pid');
+  const u_scale   = gl.getUniformLocation(program, 'u_scale');
+  const u_res     = gl.getUniformLocation(program, 'u_res');
+  const u_colors  = gl.getUniformLocation(program, 'u_colors');
+  const u_texH    = gl.getUniformLocation(program, 'u_texH');
+  const u_offsetX = gl.getUniformLocation(program, 'u_offsetX');
+
+  let posBuf, pidBuf, vertexCount = 0;
+  let colorTex, texH = 1;
+  let colorPixels = null;
+
+  return {
+    get colorPixels() { return colorPixels; },
+    init(positions, polyIds, polyCount) {
+      vertexCount = polyIds.length;
+      posBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions), gl.STATIC_DRAW);
+      pidBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, pidBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(polyIds), gl.STATIC_DRAW);
+
+      texH = Math.max(1, Math.ceil(polyCount / 256));
+      colorPixels = new Uint8Array(256 * texH * 4);
+      colorTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, colorTex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, texH, 0, gl.RGBA, gl.UNSIGNED_BYTE, colorPixels);
+      gl.uniform1i(u_colors, 0);
+      gl.uniform1f(u_texH, texH);
+    },
+    applyLayoutChange() {
+      canvas.width = Math.round(layout.mapW * layout.renderScale);
+      canvas.height = Math.round(layout.mapH * layout.renderScale);
+      canvas.style.width = layout.mapW + 'px';
+      canvas.style.height = layout.mapH + 'px';
+      gl.uniform1f(u_scale, layout.scale);
+      gl.uniform2f(u_res, layout.mapW, layout.mapH);
+    },
+    setColor(pid, c) { colorPixels.set(c, pid * 4); },
+    render(L) {
+      if (!colorPixels) return;  // data not loaded yet
+      gl.bindTexture(gl.TEXTURE_2D, colorTex);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, texH, gl.RGBA, gl.UNSIGNED_BYTE, colorPixels);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(214/255, 232/255, 243/255, 1);  // ocean = #d6e8f3
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+      gl.enableVertexAttribArray(a_pos);
+      gl.vertexAttribPointer(a_pos, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, pidBuf);
+      gl.enableVertexAttribArray(a_pid);
+      gl.vertexAttribPointer(a_pid, 1, gl.FLOAT, false, 0, 0);
+      // Three wrap copies so dragging looks seamless. Side copies are clipped
+      // by the canvas, then again by #map-clip if the stage is wider.
+      const baseOffset = -L * layout.scale;
+      for (const dx of [-layout.mapW, 0, layout.mapW]) {
+        gl.uniform1f(u_offsetX, baseOffset + dx);
+        gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
+      }
+    },
+  };
+})();
+
+// === borders: Canvas2D + Path2D country outlines ===
+// Canvas2D + will-change:transform so the bitmap is GPU-cached (smooth drag
+// and pinch). Re-stroked only on layout change (debounced).
+const borders = (() => {
+  const canvas = layout.bordersCanvas;
+  const ctx = canvas.getContext('2d');
+  let path = null;
+
+  return {
+    init(polygons) {
+      // raw lon/lat units; render() applies a scale+translate so resize doesn't
+      // need to rebuild the path.
+      path = new Path2D();
+      for (const p of polygons) {
+        for (const ring of p.geom.coordinates) {
+          path.moveTo(ring[0][0], -ring[0][1]);
+          for (let i = 1; i < ring.length; i++) path.lineTo(ring[i][0], -ring[i][1]);
+          path.closePath();
+        }
+      }
+    },
+    applyLayoutChange() {
+      // 2W wide (two world copies). style.left flips per frame in follow().
+      canvas.width = Math.round(2 * layout.mapW * layout.renderScale);
+      canvas.height = Math.round(layout.mapH * layout.renderScale);
+      canvas.style.width = (2 * layout.mapW) + 'px';
+      canvas.style.height = layout.mapH + 'px';
+      ctx.setTransform(layout.renderScale, 0, 0, layout.renderScale, 0, 0);
+    },
+    render() {
+      if (!path) return;
+      const tb = performance.now();
+      ctx.clearRect(0, 0, 2 * layout.mapW, layout.mapH);
+      ctx.strokeStyle = 'rgba(40,40,40,0.55)';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 0.5 / layout.scale;          // stays 0.5 CSS px after scale()
+      ctx.save();
+      ctx.translate(layout.mapW / 2, layout.mapH / 2);
+      ctx.scale(layout.scale, layout.scale);
+      ctx.stroke(path);
+      ctx.restore();
+      ctx.drawImage(canvas, 0, 0,
+        layout.mapW * layout.renderScale, layout.mapH * layout.renderScale,
+        layout.mapW, 0, layout.mapW, layout.mapH);
+      canvas.classList.add('ready');
+      console.log(`[render] borders @${layout.renderScale.toFixed(2)}x: ${(performance.now() - tb).toFixed(0)}ms`);
+    },
+    follow(L) {
+      // 2-copy strip; pick which side of the strip lands in the visible window
+      // based on sign(L), then slide via CSS translate. translate3d forces a
+      // GPU-composited layer so dragging doesn't re-rasterize the canvas.
+      canvas.style.left = (L >= 0 ? 0 : -layout.mapW) + 'px';
+      canvas.style.transform = `translate3d(${(-L * layout.scale).toFixed(2)}px,0,0)`;
+    },
+  };
+})();
+
+// === overlay: SVG meridians, equator, labels ===
+const overlay = (() => {
+  const svg = layout.overlayEl;
+
+  return {
+    applyLayoutChange() {
+      svg.attr('width', layout.mapW).attr('height', layout.mapH + layout.labelStrip)
+        .style('left', layout.stageOffsetLeft + 'px').style('top', layout.topStrip + 'px');
+    },
+    render(L) {
+      svg.selectAll('*').remove();
+
+      // Equator
+      svg.append('line').attr('stroke', '#444').attr('stroke-width', 1).attr('opacity', 0.5)
+        .attr('x1', 0).attr('y1', layout.mapH / 2).attr('x2', layout.mapW).attr('y2', layout.mapH / 2);
+
+      // Real 0° meridian (the IRM). Slides with L. Label above the map uses
+      // negative y, visible because overflow:visible on the SVG.
+      const realZeroX = layout.mapW / 2 - L * layout.scale;
+      svg.append('line')
+        .attr('stroke', '#444').attr('stroke-width', 1.2).attr('opacity', 0.55).attr('stroke-dasharray', '4 3')
+        .attr('x1', realZeroX).attr('y1', 0).attr('x2', realZeroX).attr('y2', layout.mapH);
+      svg.append('text')
+        .attr('x', realZeroX).attr('y', -layout.topGap)
+        .attr('text-anchor', 'middle')
+        .attr('font-size', '0.85em').attr('fill', '#444').attr('opacity', 0.85)
+        .text("Today's 0°");
+
+      // 25 standard-time meridians (24 unique; ±180 coincide). Labels are
+      // vertical (rotate 90°) below the map.
+      const labelTop = layout.mapH + layout.labelGap;
+      for (let k = -12; k <= 12; k++) {
+        const x = layout.mapW / 2 + 15 * k * layout.scale;
+        if (x < 0 || x > layout.mapW) continue;
+        const isPrime = (k === 0);
+        svg.append('line')
+          .attr('stroke', isPrime ? '#cc1f1f' : '#1a44cc')
+          .attr('stroke-width', isPrime ? 2 : 1)
+          .attr('opacity', isPrime ? 0.9 : 0.5)
+          .attr('x1', x).attr('y1', 0).attr('x2', x).attr('y2', layout.mapH);
+        svg.append('text')
+          .attr('x', x).attr('y', labelTop)
+          .attr('text-anchor', 'start')
+          .attr('dominant-baseline', 'middle')
+          .attr('transform', `rotate(90, ${x}, ${labelTop})`)
+          .attr('font-size', isPrime ? '0.95em' : '0.85em')
+          .attr('font-weight', isPrime ? 'bold' : 'normal')
+          .attr('fill', isPrime ? '#cc1f1f' : '#1a44cc')
+          .text(fmtLon(15 * k));
+      }
+    },
+  };
+})();
+
+// === countryList: per-region grid of country chips ===
+const countryList = (() => {
+  let chips = null;            // Array<HTMLElement> parallel to coverage.countryNames
+  let regions = null;          // [{ statEl, indices }]
+
+  return {
+    init(continentByName) {
+      const container = document.getElementById('country-list');
+      const names = coverage.countryNames;
+      chips = new Array(names.length);
+      const byRegion = new Map();
+      names.forEach((name, idx) => {
+        const r = continentByName.get(name) || 'Other';
+        if (!byRegion.has(r)) byRegion.set(r, []);
+        byRegion.get(r).push({ name, idx });
+      });
+      regions = [];
+      for (const r of [...byRegion.keys()].sort()) {
+        const items = byRegion.get(r).sort((a, b) => a.name.localeCompare(b.name));
+        const h3 = document.createElement('h3');
+        h3.textContent = r + ' ';
+        const stat = document.createElement('span');
+        stat.className = 'stat';
+        h3.appendChild(stat);
+        container.appendChild(h3);
+        const div = document.createElement('div');
+        const indices = [];
+        for (const { name, idx } of items) {
+          const chip = document.createElement('span');
+          chip.className = 'country';
+          chip.textContent = name;
+          div.appendChild(chip);
+          chips[idx] = chip;
+          indices.push(idx);
+        }
+        container.appendChild(div);
+        regions.push({ statEl: stat, indices });
+      }
+    },
+    sync() {
+      if (!chips) return;
+      const cov = coverage.countryCovered;
+      for (let i = 0; i < chips.length; i++) {
+        chips[i].classList.toggle('covered', !!cov[i]);
+      }
+      for (const g of regions) {
+        let n = 0;
+        for (const i of g.indices) if (cov[i]) n++;
+        g.statEl.textContent = `${n} / ${g.indices.length}`;
+      }
+    },
+  };
+})();
+
+// === anim: easing toward a target + kinetic decay (drag release) ===
+const anim = (() => {
+  const EASE_FACTOR = 0.16;    // per-frame approach toward target
+  const DECAY       = 0.92;    // per-frame velocity multiplier
+  const STOP_VEL    = 0.003;   // |velocity| below this → snap to rest
+  const SNAP_DIST   = 0.0005;  // |target - current| below this → snap to target
+  let currentL = 0;
+  let velocity = 0;            // degrees per frame (assumes 60fps)
+  let easingTarget = null;
+  let rafId = null;
+  let onTickCb = null;
+
+  function tick() {
+    rafId = null;
+    let active = false;
+    if (easingTarget !== null) {
+      let diff = easingTarget - currentL;
+      if (diff > 180) diff -= 360;
+      if (diff < -180) diff += 360;
+      if (Math.abs(diff) < SNAP_DIST) { currentL = easingTarget; easingTarget = null; }
+      else { currentL = normL(currentL + diff * EASE_FACTOR); active = true; }
+    } else if (Math.abs(velocity) > STOP_VEL) {
+      currentL = normL(currentL + velocity);
+      velocity *= DECAY;
+      active = true;
+    } else { velocity = 0; }
+    if (onTickCb) onTickCb();
+    if (active) rafId = requestAnimationFrame(tick);
+  }
+
+  return {
+    get L()            { return currentL; },
+    get easingTarget() { return easingTarget; },
+    get velocity()     { return velocity; },
+    setOnTick(cb)      { onTickCb = cb; },
+    setL(target)       { easingTarget = normL(target); velocity = 0; this.start(); },
+    setLImmediate(L)   { this.cancel(); currentL = normL(L); if (onTickCb) onTickCb(); },
+    setVelocity(v)     { velocity = v; this.start(); },
+    start()            { if (!rafId) rafId = requestAnimationFrame(tick); },
+    cancel()           { easingTarget = null; velocity = 0; if (rafId) { cancelAnimationFrame(rafId); rafId = null; } },
+  };
+})();
+
+// === tooltip: country info popover on click/hover ===
+const tooltip = (() => {
+  const el = document.getElementById('tooltip');
+  return {
+    showAt(clientX, clientY, opts = {}) {
+      const r = layout.mapCanvas.getBoundingClientRect();
+      const lon = normL(anim.L + (clientX - r.left - layout.mapW / 2) / layout.scale);
+      const lat = (layout.mapH / 2 - (clientY - r.top)) / layout.scale;
+      const found = coverage.pickAt(lon, lat);
+      if (!found) { el.style.opacity = 0; return; }
+      const Lmod = ((anim.L % 15) + 15) % 15;
+      const polyCov = coverage.polyCovers(found, Lmod);
+      const cCov = coverage.countryCovered && coverage.countryCovered[found._cidx];
+      const fmt2 = (v) => {
+        const a = Math.abs(v).toFixed(2);
+        if (v === 0 || Math.abs(v) === 180) return a + '°';
+        return a + (v > 0 ? '°E' : '°W');
+      };
+      el.innerHTML = `<strong>${found.country}</strong>`
+        + (cCov && !polyCov ? '<br>Hit elsewhere' : '')
+        + `<br><span style="opacity:.7">${fmt2(found.a)} – ${fmt2(found.b)}</span>`;
+      // For touch, sit above the finger so it's not hidden.
+      const dy = opts.aboveCursor ? -el.offsetHeight - 12 : 14;
+      el.style.left = Math.max(4, Math.min(window.innerWidth - el.offsetWidth - 4, clientX - el.offsetWidth/2)) + 'px';
+      el.style.top = (clientY + dy) + 'px';
+      el.style.opacity = 1;
+    },
+    hide() { el.style.opacity = 0; },
+  };
+})();
+
+// === drag: pointer/touch drag → anim.setLImmediate; release → momentum ===
+(() => {
+  const TAP_THRESHOLD = 6;   // pixels
+  const canvas = layout.mapCanvas;
+  let isDragging = false;
+  let startX = 0, startY = 0, startL = 0;
+  let pointerHasMoved = false;
+  let velocitySamples = [];
+
+  function recordSample(rawL) {
+    // rawL is the un-normalized L target (startL - dx/scale). Storing raw
+    // (instead of normL'd currentL) keeps velocity correct even if the user
+    // drags far enough to wrap the world multiple times.
+    velocitySamples.push({ time: performance.now(), L: rawL });
+    const cutoff = performance.now() - 120;
+    while (velocitySamples.length > 1 && velocitySamples[0].time < cutoff) velocitySamples.shift();
+  }
+
+  function endDragWithMomentum() {
+    if (velocitySamples.length >= 2) {
+      const first = velocitySamples[0];
+      const last  = velocitySamples[velocitySamples.length - 1];
+      const dt = last.time - first.time;
+      if (dt > 0) {
+        const v = ((last.L - first.L) / dt) * (1000 / 60);    // → degrees per frame @ 60fps
+        if (Math.abs(v) > 0.05) anim.setVelocity(v);
+      }
+    }
+    velocitySamples = [];
+  }
+
+  function startDrag(clientX, clientY) {
+    anim.cancel();
+    isDragging = true;
+    startX = clientX; startY = clientY;
+    startL = anim.L;
+    pointerHasMoved = false;
+    velocitySamples = [];
+    recordSample(startL);
+    canvas.classList.add('dragging');
+    tooltip.hide();
+  }
+  function moveDrag(clientX, clientY) {
+    const dx = clientX - startX;
+    const dy = clientY - startY;
+    if (Math.hypot(dx, dy) > TAP_THRESHOLD) pointerHasMoved = true;
+    if (pointerHasMoved) {
+      const rawL = startL - dx / layout.scale;
+      anim.setLImmediate(rawL);
+      recordSample(rawL);
+    }
+  }
+  function endDrag() { isDragging = false; canvas.classList.remove('dragging'); }
+  function cancelDrag() { endDrag(); velocitySamples = []; }
+
+  // ---- Mouse ----
+  canvas.addEventListener('mousedown', (e) => { e.preventDefault(); startDrag(e.clientX, e.clientY); });
+  window.addEventListener('mouseup', () => {
+    if (!isDragging) return;
+    endDrag();
+    if (pointerHasMoved) endDragWithMomentum(); else velocitySamples = [];
+  });
+  let tooltipRAF = null;
+  canvas.addEventListener('mousemove', (e) => {
+    if (isDragging) { moveDrag(e.clientX, e.clientY); return; }
+    if (tooltipRAF) return;
+    tooltipRAF = requestAnimationFrame(() => {
+      tooltipRAF = null;
+      tooltip.showAt(e.clientX, e.clientY);
+    });
+  });
+  canvas.addEventListener('mouseleave', () => tooltip.hide());
+
+  // ---- Touch ----
+  // touchstart is passive (no preventDefault) so the browser can take over for
+  // 2-finger pinch-zoom. We only preventDefault on touchmove once the gesture is
+  // confirmed as a 1-finger drag, and a 2nd finger cancels the drag.
+  canvas.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) { if (isDragging) cancelDrag(); return; }
+    startDrag(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: true });
+  canvas.addEventListener('touchmove', (e) => {
+    if (!isDragging) return;
+    if (e.touches.length !== 1) { cancelDrag(); return; }
+    moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+    if (pointerHasMoved) e.preventDefault();
+  }, { passive: false });
+  canvas.addEventListener('touchend', () => {
+    if (!isDragging) return;
+    endDrag();
+    if (pointerHasMoved) endDragWithMomentum();
+    else { tooltip.showAt(startX, startY, { aboveCursor: true }); velocitySamples = []; }
+  });
+  // Tap elsewhere on the page hides the tooltip on touch devices.
+  document.addEventListener('touchstart', (e) => {
+    if (!canvas.contains(e.target)) tooltip.hide();
+  }, { passive: true });
+})();
+
+// === modal: help dialog ===
+(() => {
+  const el = document.getElementById('modal-backdrop');
+  const close = () => el.classList.remove('open');
+  document.getElementById('help-button').addEventListener('click', () => el.classList.add('open'));
+  document.getElementById('modal-close').addEventListener('click', close);
+  el.addEventListener('click', (e) => { if (e.target === el) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+})();
+
+// === Orchestration ===
+
+// Per-polygon colors. Must match the legend swatches and the #map-clip background.
+const COL_PINK = [232, 160, 160, 255];
+const COL_PALE = [200, 224, 192, 255];
+const COL_DARK = [26, 122, 26, 255];
+
+function update() {
+  const L = anim.L;
+  const count = coverage.compute(L);
+  const cov = coverage.countryCovered;
+  for (const p of coverage.polygons) {
+    const c = p._cov ? COL_DARK : (cov[p._cidx] ? COL_PALE : COL_PINK);
+    fill.setColor(p._pid, c);
+  }
+  fill.render(L);
+  borders.follow(L);
+  overlay.render(L);
+  document.getElementById('count').textContent = count;
+  document.getElementById('total').textContent = coverage.countryNames.length;
+  document.getElementById('lonInput').value = fmtLonInput(L);
+  countryList.sync();
+  scheduleHashUpdate();
+}
+anim.setOnTick(update);
+
+function applyLayout() {
+  if (!layout.recalc()) return false;
+  fill.applyLayoutChange();
+  borders.applyLayoutChange();
+  overlay.applyLayoutChange();
+  return true;
+}
+applyLayout();
+
+// === Data load ===
+document.getElementById('loading').textContent = 'Downloading…';
+d3.json('world.topo.json').then(topo => {
+  let t = tlog('download + JSON parse', TLOAD);
+  document.getElementById('loading').textContent = 'Decoding topology…';
+  const data = topojson.feature(topo, topo.objects.countries);
+  t = tlog('topojson → geojson', t);
+  document.getElementById('loading').textContent = 'Pre-processing…';
+
+  const namesSet = new Set();
+  const continentByName = new Map();   // country name → CONTINENT
+  const polygons = [];
+  const positions = [];                // raw (lon, lat) pairs for posBuf
+  const polyIds = [];
+  let polyIdx = 0;
+
+  for (const f of data.features) {
+    const name = f.properties.NAME_LONG || f.properties.NAME || f.properties.ADMIN;
+    namesSet.add(name);
+    if (!continentByName.has(name)) continentByName.set(name, f.properties.CONTINENT || 'Other');
+    const collectPoly = (poly) => {
+      const ext = poly[0];
+      const flat = new Array(ext.length * 2);
+      let lo = Infinity, hi = -Infinity, latLo = Infinity, latHi = -Infinity;
+      for (let i = 0; i < ext.length; i++) {
+        const x = ext[i][0], y = ext[i][1];
+        flat[i*2] = x; flat[i*2+1] = y;
+        if (x < lo) lo = x;
+        if (x > hi) hi = x;
+        if (y < latLo) latLo = y;
+        if (y > latHi) latHi = y;
+      }
+      const holes = [];
+      for (let r = 1; r < poly.length; r++) {
+        holes.push(flat.length / 2);
+        for (const v of poly[r]) flat.push(v[0], v[1]);
+      }
+      const tris = earcut(flat, holes);
+      polygons.push({
+        country: name,
+        a: lo, b: hi,
+        latMin: latLo, latMax: latHi,
+        geom: { type: 'Polygon', coordinates: poly },
+        _pid: polyIdx,
+      });
+      for (let i = 0; i < tris.length; i++) {
+        const idx = tris[i];
+        positions.push(flat[idx*2], flat[idx*2+1]);
+        polyIds.push(polyIdx);
+      }
+      polyIdx++;
+    };
+    if (f.geometry.type === 'Polygon') collectPoly(f.geometry.coordinates);
+    else if (f.geometry.type === 'MultiPolygon') f.geometry.coordinates.forEach(collectPoly);
+  }
+  // Sort smallest-bbox first so tooltip lookup (linear scan, first-match-wins)
+  // returns the inner-most polygon when areas overlap (e.g. small island vs.
+  // surrounding mainland).
+  polygons.sort((p, q) =>
+    (p.b - p.a) * (p.latMax - p.latMin) - (q.b - q.a) * (q.latMax - q.latMin));
+  t = tlog('parse polygons + earcut + sort', t);
+
+  coverage.init(polygons, [...namesSet]);
+  fill.init(positions, polyIds, polyIdx);
+  borders.init(polygons);
+  countryList.init(continentByName);
+  t = tlog('module init (coverage / fill / borders / list)', t);
+
+  // If the URL has a hash like "#001.316000W" or "#-1.316", start at that L.
+  const initial = parseLonInput(decodeURIComponent(location.hash.slice(1)));
+  if (initial !== null) anim.setLImmediate(initial);
+
+  document.getElementById('loading').style.display = 'none';
+  anim.start();
+  console.log(`[load] map visible: ${(performance.now() - TLOAD).toFixed(0)}ms (borders deferred)`);
+
+  // Borders are heavy (~50ms). Defer to idle and fade in on completion.
+  (window.requestIdleCallback || ((cb) => setTimeout(cb, 0)))(() => borders.render(), { timeout: 300 });
+});
+
+// Reflect the current L into the URL hash so the page is shareable. We update
+// only after motion settles (no easingTarget, low velocity) to keep the URL
+// stable during drag/animation.
+let hashUpdateTimer = null;
+function scheduleHashUpdate() {
+  clearTimeout(hashUpdateTimer);
+  hashUpdateTimer = setTimeout(() => {
+    if (anim.easingTarget !== null || Math.abs(anim.velocity) > 0.001) return scheduleHashUpdate();
+    const want = '#' + fmtLonInput(anim.L).replace('°', '');
+    if (location.hash !== want) history.replaceState(null, '', want);
+  }, 250);
+}
+
+// === Resize ===
+// Layout uses lvh CSS unit (URL-bar-stable height), so mobile URL-bar toggle
+// produces no layout change → recalc returns false → we skip re-render.
+let bordersResizeDebounce = null;
+window.addEventListener('resize', () => {
+  if (!applyLayout()) return;
+  update();
+  // Borders re-stroke is the most expensive piece of resize. Debounce so a
+  // continuous desktop window resize only re-strokes once after the user stops.
+  clearTimeout(bordersResizeDebounce);
+  bordersResizeDebounce = setTimeout(() => borders.render(), 150);
+});
+
+// === Lon input + dropdown + preset buttons ===
+document.getElementById('lonInput').addEventListener('change', (e) => {
+  const v = parseLonInput(e.target.value);
+  if (v !== null) anim.setL(v);
+  else e.target.value = fmtLonInput(anim.L);  // revert on bad input
+});
+
+document.getElementById('historical').addEventListener('change', (e) => {
+  if (e.target.value === '') return;
+  anim.setL(parseFloat(e.target.value));
+  e.target.selectedIndex = 0;  // reset so the same option can be re-picked
+});
+
+document.querySelectorAll('.preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const v = parseFloat(btn.dataset.preset);
+    const target = btn.dataset.equiv ? nearestEquivalent(v, anim.L) : v;
+    anim.setL(target);
+  });
+});
+</script>
+</body>
+</html>
